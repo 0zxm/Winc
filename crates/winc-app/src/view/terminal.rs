@@ -38,6 +38,10 @@ const TAB_TEXT_GAP: f32 = 4.0;
 pub(super) const TAB_PAD_LEFT: f32 = 20.0;
 /// 文字与标签右沿的距离（逻辑像素）：关闭按钮占 22px，再加 4px buffer。
 pub(super) const TAB_PAD_RIGHT: f32 = TAB_CLOSE_SPAN + TAB_TEXT_GAP;
+/// 把文字宽度换算成标签宽度（逻辑像素）：加上左右留白并向上取整，给小数缩放留出不足一个逻辑像素的余量。
+pub(super) fn label_tab_width(text: f32) -> f32 {
+    (text + TAB_PAD_LEFT + TAB_PAD_RIGHT).ceil()
+}
 /// 最右端的按钮离面板右边的距离（逻辑像素），与编辑区标签栏相同。
 const BUTTONS_END: f32 = 8.0;
 /// 横向标签时标签栏至少留给标签的宽度（逻辑像素）：一个标准宽度的标签和「+」。面板更窄时

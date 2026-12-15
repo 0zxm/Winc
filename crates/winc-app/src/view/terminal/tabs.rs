@@ -42,9 +42,7 @@ fn draw_search_tab(
     let mut x = area.x;
     for tab in tabs {
         let label = aux_label(tab);
-        let w = (frame.measure(Font::ui(app.fonts.ui), label) + TAB_PAD_LEFT + TAB_PAD_RIGHT)
-            .ceil()
-            .min(most);
+        let w = label_tab_width(frame.measure(Font::ui(app.fonts.ui), label)).min(most);
         let rect = Rect::new(x, y, w, TAB_H);
         let clip = rect.intersect(area);
         let active = shown == Some(tab);
@@ -93,7 +91,7 @@ fn draw_horizontal(
                 Some((id, field)) if *id == tab.id => field.text(),
                 _ => tab.label(),
             };
-            frame.measure(Font::ui(app.fonts.ui), label) + TAB_PAD_LEFT + TAB_PAD_RIGHT
+            label_tab_width(frame.measure(Font::ui(app.fonts.ui), label))
         })
         .collect();
     let widths = fit_named_tabs(&names, room);
@@ -198,4 +196,30 @@ fn draw_horizontal(
         x.min(end)
     };
     (new_x, hits)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn label_padding_fits_text_and_clears_close_button() {
+        for measured in [0.0, 17.4, 57.2, 150.9, 200.0] {
+            let width = label_tab_width(measured);
+            let text_width = (width - TAB_PAD_LEFT - TAB_PAD_RIGHT).max(0.0);
+            assert!(text_width >= measured, "{measured} -> {width}");
+            assert!(text_width - measured < 1.0, "{measured} -> {width}");
+
+            let rect = Rect::new(0.0, 0.0, width, TAB_H);
+            let close = workspace::top_bar::tab_close(rect);
+            let text_right = rect.x + TAB_PAD_LEFT + text_width;
+            assert!(close.x - text_right >= TAB_TEXT_GAP);
+        }
+    }
+
+    #[test]
+    fn short_labels_keep_compact_tabs() {
+        assert_eq!(label_tab_width(10.0), 56.0);
+        assert!(label_tab_width(10.0) < TAB_SQUEEZED);
+    }
 }

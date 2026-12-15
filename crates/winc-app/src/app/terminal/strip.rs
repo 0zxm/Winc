@@ -581,3 +581,41 @@ impl App {
         self.dragged_terminal_id().is_some() && self.pointer_off_terminal_strip()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn named_tabs_follow_content_without_a_minimum_width() {
+        let widths = fit_named_tabs(&[58.2, 120.0, 260.0], 1000.0);
+        assert_eq!(widths, vec![59.0, 120.0, 220.0]);
+    }
+
+    #[test]
+    fn crowded_named_tabs_shrink_only_the_wide_ones() {
+        let room = 250.0;
+        let widths = fit_named_tabs(&[50.0, 150.0, 150.0], room);
+        assert_eq!(widths, vec![50.0, 96.0, 96.0]);
+        let total = widths.iter().sum::<f32>() + TAB_GAP * (widths.len() - 1) as f32;
+        assert!((total - room).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn crowded_tabs_respect_gaps() {
+        let names = [100.0, 100.0];
+        let widths = fit_named_tabs(&names, 203.0);
+        assert_eq!(widths, vec![99.0, 99.0]);
+        let total = widths.iter().sum::<f32>() + TAB_GAP;
+        assert!(total <= 203.0);
+        assert_eq!(fit_named_tabs(&names, 204.0), vec![100.0, 100.0]);
+    }
+
+    #[test]
+    fn tabs_narrowed_ignores_subpixel_rounding() {
+        assert!(!tabs_narrowed(&[100.3, 180.2], &[100.0, 180.0]));
+        assert!(tabs_narrowed(&[100.3, 180.2], &[99.0, 180.0]));
+        assert!(!tabs_narrowed(&[300.0], &[220.0]));
+        assert!(tabs_narrowed(&[300.0], &[218.0]));
+    }
+}
