@@ -21,7 +21,7 @@ use winc_pty::width::cells;
 use super::*;
 use crate::app::Focus;
 use crate::app::MARK_W;
-use crate::app::terminal::strip::{TAB_GAP, TAB_MIN};
+use crate::app::terminal::strip::{TAB_GAP, TAB_STANDARD};
 use crate::app::terminal::{
     BAND_X, BlockHit, Dock, FIND_OPTIONS_MIN, FindPart, HeaderHit, TabEnd, TermTab, ViewRow,
     format_duration, header_height, tab_inset,
@@ -30,11 +30,19 @@ use crate::theme::{BUTTON, BUTTON_GAP, BUTTON_SMALL, RADIUS_TAB, TOGGLE_W, reada
 
 /// 标签栏上一个标签的高度（逻辑像素），与编辑区的标签相同。
 const TAB_H: f32 = crate::theme::TAB_HEIGHT;
+/// 关闭按钮占的右侧宽度（逻辑像素）：标签关闭按钮离右沿 6px，按钮宽 16px。
+const TAB_CLOSE_SPAN: f32 = 22.0;
+/// 文字与关闭按钮之间的 buffer 间距（逻辑像素）。
+const TAB_TEXT_GAP: f32 = 4.0;
+/// 文字与标签左沿的距离（逻辑像素）：比右侧少留一点，避开左上角的状态点。
+pub(super) const TAB_PAD_LEFT: f32 = 20.0;
+/// 文字与标签右沿的距离（逻辑像素）：关闭按钮占 22px，再加 4px buffer。
+pub(super) const TAB_PAD_RIGHT: f32 = TAB_CLOSE_SPAN + TAB_TEXT_GAP;
 /// 最右端的按钮离面板右边的距离（逻辑像素），与编辑区标签栏相同。
 const BUTTONS_END: f32 = 8.0;
 /// 横向标签时标签栏至少留给标签的宽度（逻辑像素）：一个标准宽度的标签和「+」。面板更窄时
 /// 依次省去拆分、移到编辑器标签和最大化按钮。
-const TABS_KEPT: f32 = TAB_MIN + TAB_GAP + BUTTON;
+const TABS_KEPT: f32 = TAB_STANDARD + TAB_GAP + BUTTON;
 /// 成功命令色带的不透明度（0–1）：大多数命令都成功，满色的长条会比失败的红色更显眼。
 ///
 /// 取自调参：对照深色和浅色主题，长输出旁的色带可辨认且不抢正文。鼠标悬停时恢复满色。
@@ -1095,9 +1103,12 @@ fn draw_terminal_tab(
             color,
         );
     }
-    // 左上角的圆点，颜色见 [`mark_color`]。
-    if let Some(dot) = tab.group_mark().map(|mark| mark_color(p, mark)) {
-        let at = Rect::new(rect.x + 3.0, rect.y + 3.0, 5.0, 5.0);
+    // 左上角的圆点，颜色见 [`mark_color`]；正在看的标签上不画“运行中”的灰点。
+    let mark = tab
+        .group_mark()
+        .filter(|&mark| !(active && mark == crate::app::terminal::TabMark::Busy));
+    if let Some(dot) = mark.map(|mark| mark_color(p, mark)) {
+        let at = Rect::new(rect.x + 5.0, rect.y + 4.0, 5.0, 5.0);
         frame.rect_clipped(at, 2.5, dot, clip);
     }
     let close = workspace::top_bar::tab_close(rect);
@@ -1148,7 +1159,12 @@ fn draw_tab_label(
     label: &str,
     color: Color,
 ) {
-    let text = Rect::new(rect.x + 10.0, rect.y, rect.w - 32.0, TAB_H);
+    let text = Rect::new(
+        rect.x + TAB_PAD_LEFT,
+        rect.y,
+        (rect.w - TAB_PAD_LEFT - TAB_PAD_RIGHT).max(0.0),
+        TAB_H,
+    );
     // 路径的两端都有用；命令和进程名从头读，开头足以辨认。
     let label = if label.contains(['/', '\\']) {
         ellipsize(frame, label, app.fonts.ui, text.w)

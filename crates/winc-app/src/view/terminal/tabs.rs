@@ -42,7 +42,9 @@ fn draw_search_tab(
     let mut x = area.x;
     for tab in tabs {
         let label = aux_label(tab);
-        let w = (frame.measure(Font::ui(app.fonts.ui), label) + 36.0).clamp(TAB_SQUEEZED, most);
+        let w = (frame.measure(Font::ui(app.fonts.ui), label) + TAB_PAD_LEFT + TAB_PAD_RIGHT)
+            .ceil()
+            .min(most);
         let rect = Rect::new(x, y, w, TAB_H);
         let clip = rect.intersect(area);
         let active = shown == Some(tab);
@@ -91,7 +93,7 @@ fn draw_horizontal(
                 Some((id, field)) if *id == tab.id => field.text(),
                 _ => tab.label(),
             };
-            frame.measure(Font::ui(app.fonts.ui), label) + 36.0
+            frame.measure(Font::ui(app.fonts.ui), label) + TAB_PAD_LEFT + TAB_PAD_RIGHT
         })
         .collect();
     let widths = fit_named_tabs(&names, room);
@@ -128,17 +130,6 @@ fn draw_horizontal(
     let mut hits = Vec::new();
     let mut x = left - scroll;
     let mut lifted = None;
-    // 正在看的、悬停的、拖着的标签有自己的底色，两边不绘制竖线。
-    let hovered = match app.pointer.hover {
-        Hover::TerminalHeader(HeaderHit::Tab(i) | HeaderHit::Close(i)) => Some(i),
-        _ => None,
-    };
-    let plain = |i: usize| {
-        i != app.terminal.active
-            && Some(i) != hovered
-            && dragged.is_none_or(|(id, _)| id != app.terminal.tabs[i].id)
-    };
-
     // 每个位置先绘制在该处关闭的标签（内容淡出后宽度收起），再绘制该处的标签：新建的标签从零宽
     // 展开，内容随后淡入；拖动中的标签最后绘制，位于其他标签之上。
     for slot in 0..=widths.len() {
@@ -164,12 +155,6 @@ fn draw_horizontal(
                 let rect = Rect::new(x + strip.slide(tab.id), y, w, TAB_H);
                 let clip = Rect::new(rect.x, y, w * grow, TAB_H).intersect(area);
                 frame.with_opacity(reveal(grow), |frame| {
-                    // 竖线绘制在左边的间距正中，跟着标签一起滑。
-                    if slot > 0 && plain(slot) && plain(slot - 1) {
-                        let h = TAB_H / 2.0;
-                        let line = Rect::new(rect.x - TAB_GAP / 2.0 - 0.5, y + h / 2.0, 1.0, h);
-                        frame.rect_clipped(line, 0.0, p.tab_divider, area);
-                    }
                     let field = rename.as_mut();
                     caret = caret.or(draw_terminal_tab(
                         app, frame, slot, rect, clip, &mut hits, field,
